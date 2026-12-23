@@ -5,11 +5,11 @@
   "minResultChars": 1000,
   "keepRecentToolResults": 6,
   "maxChunksPerResult": 40,
-  "retrievalChars": 3000,
-  "maxChunks": 4,
+  "retrievalChars": 2500,
+  "maxChunks": 3,
   "debugShape": false,
   "stripOldReasoning": true,
   "keepRecentReasoning": 6,
-  "minScore": 0.45,
-  "recencyBoost": 0.5
+  "minScore": 0.35,
+  "recencyBoost": 0.75
 }

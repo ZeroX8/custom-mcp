@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.2.3 — 2026-12-23 (context-RAG retrieval quality)
+
+- `examples/opencode/context-rag.ts`: chunk scoring now uses IDF weighting over
+  matching chunks, filters common English stopwords from queries/chunks, raises
+  recency boost to 0.75, and uses `minScore` 0.35 (IDF scale) with `maxChunks`
+  3 / `retrievalChars` 2500. Low-information messages (e.g. "sure") now produce
+  no retrieval block at all; config hot-reloads per request (live log shows
+  `minScore: 0.35`, `retrievalExcerpts: 0` for a short query, no errors).
+
+# Changelog
+
 ## 1.2.2 — 2026-12-23 (context-RAG tuning)
 
 - `examples/opencode/context-rag.ts`: retrieval excerpts now recency-weighted

@@ -27,9 +27,13 @@ const DEFAULTS = {
   debugShape: true,
   stripOldReasoning: true,
   keepRecentReasoning: 6,
-  minScore: 0.45,
-  recencyBoost: 0.5,
+  minScore: 0.35,
+  recencyBoost: 0.75,
 }
+
+const STOP_WORDS = new Set([
+  "a","an","the","and","or","but","if","then","else","for","of","to","in","on","at","by","with","from","as","is","are","was","were","be","been","being","it","this","that","these","those","i","you","he","she","we","they","me","him","her","us","them","my","your","our","their","do","does","did","done","so","now","just","very","too","also","always","never","can","could","should","would","will","shall","may","might","must","have","has","had","not","no","yes","sure","ok","okay","please","about","into","over","under","again","once","here","there","when","where","why","how","what","which","who","sent","send","make","made","use","used","using","get","got","got","up","down","out","off"
+])
 
 function loadConfig(): typeof DEFAULTS {
   try {
@@ -94,7 +98,7 @@ function latestUserText(messages: any[]): string {
 function tokenize(s: string): string[] {
   return (String(s).toLowerCase().match(/[a-z0-9_$]{2,}/g) || [])
     .flatMap((w) => [w, ...w.split(/[_-]+/).filter((x) => x.length >= 2)])
-    .filter((w, i, a) => a.indexOf(w) === i)
+    .filter((w, i, a) => a.indexOf(w) === i && !STOP_WORDS.has(w))
 }
 
 function chunksOf(text: string, size = 1200, overlap = 150): string[] {
@@ -187,23 +191,34 @@ export default Plugin.define({
 
         // Lexical chunk retrieval for the latest user query, weighted toward
         // newer eligible tool results (eligible is ordered oldest -> newest).
+        // IDF weighting downweights ubiquitous words; minScore gates noise.
         const qTokens = tokenize(query)
         const qSet = new Set(qTokens)
-        const qLower = query.trim().toLowerCase().slice(0, 30)
-        const scored: { r: any; chunk: string; score: number }[] = []
+        const qLower = query.trim().toLowerCase()
+        const chunkDocs: { r: any; chunk: string; toks: string[]; tokset: Set<string>; posFrac: number }[] = []
         const totalEligible = eligible.length
         for (let ei = 0; ei < totalEligible; ei++) {
           const r = eligible[ei]
           const posFrac = totalEligible <= 1 ? 1 : ei / (totalEligible - 1)
-          const recency = 1 + cfg.recencyBoost * posFrac
           for (const chunk of chunksOf(r.text)) {
             const toks = tokenize(chunk)
-            let overlap = 0
-            for (const t of toks) if (qSet.has(t)) overlap++
-            if (!overlap) continue
-            const boost = qLower && chunk.toLowerCase().includes(qLower) ? 1 : 0
-            const raw = overlap / Math.sqrt(Math.max(30, toks.length)) + boost
-            scored.push({ r, chunk, score: raw * recency })
+            if (toks.length) chunkDocs.push({ r, chunk, toks, tokset: new Set(toks), posFrac })
+          }
+        }
+        const df = new Map<string, number>()
+        for (const doc of chunkDocs) for (const t of doc.tokset) df.set(t, (df.get(t) || 0) + 1)
+        const totalDocs = Math.max(1, chunkDocs.length)
+        const scored: { r: any; chunk: string; score: number }[] = []
+        if (qTokens.length) {
+          for (const doc of chunkDocs) {
+            const matched = qTokens.filter((t) => doc.tokset.has(t))
+            if (!matched.length) continue
+            let idfSum = 0
+            for (const t of matched) idfSum += Math.log(1 + totalDocs / (1 + (df.get(t) || 0)))
+            const raw = idfSum / Math.sqrt(Math.max(30, doc.toks.length))
+            const phraseBoost = qLower.length >= 8 && doc.chunk.toLowerCase().includes(qLower) ? 0.5 : 0
+            const recency = 1 + cfg.recencyBoost * doc.posFrac
+            scored.push({ r: doc.r, chunk: doc.chunk, score: (raw + phraseBoost) * recency })
           }
         }
         scored.sort((a, b) => b.score - a.score)
