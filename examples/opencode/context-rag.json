@@ -11,5 +11,7 @@
   "stripOldReasoning": true,
   "keepRecentReasoning": 6,
   "minScore": 0.35,
-  "recencyBoost": 0.75
+  "recencyBoost": 0.75,
+  "minTokenLen": 4,
+  "minQueryTokenLen": 5
 }

@@ -29,6 +29,8 @@ const DEFAULTS = {
   keepRecentReasoning: 6,
   minScore: 0.35,
   recencyBoost: 0.75,
+  minTokenLen: 4,
+  minQueryTokenLen: 5,
 }
 
 const STOP_WORDS = new Set([
@@ -118,7 +120,15 @@ export default Plugin.define({
       const cfg = loadConfig()
       if (!cfg.enabled) return
       try {
-        const messages: any[] = Array.isArray(event.messages) ? event.messages : []
+        // Work on a shallow-cloned copy of messages/parts so the persisted
+        // session transcript can never be modified by outgoing tweaks.
+        const rawMessages: any[] = Array.isArray(event.messages) ? event.messages : []
+        const messages: any[] = rawMessages.map((m: any) => ({
+          ...m,
+          content: Array.isArray(m.content)
+            ? m.content.map((p: any) => (p && typeof p === "object" ? { ...p } : p))
+            : m.content,
+        }))
         const roles: Record<string, number> = {}
         const partTypes: Record<string, number> = {}
         const partChars: Record<string, number> = {}
@@ -192,12 +202,12 @@ export default Plugin.define({
         // Lexical chunk retrieval for the latest user query, weighted toward
         // newer eligible tool results (eligible is ordered oldest -> newest).
         // IDF weighting downweights ubiquitous words; minScore gates noise.
-        const qTokens = tokenize(query)
-        const qSet = new Set(qTokens)
+        const qTokens = tokenize(query).filter((t) => t.length >= cfg.minTokenLen)
         const qLower = query.trim().toLowerCase()
-        // A lone short/generic token (or only stopwords) is not a meaningful
-        // retrieval query; skip instead of guessing from one word.
-        const queryMeaningful = qTokens.length >= 2 || (qTokens.length === 1 && qTokens[0].length >= 6)
+        // Retrieval needs at least one reasonably specific word (>= minQueryTokenLen
+        // chars). Short filler ("nice", "lol", "sure") must not trigger guesses —
+        // e.g. "lol" colliding with a lowercase code identifier like `loL`.
+        const queryMeaningful = qTokens.some((t) => t.length >= cfg.minQueryTokenLen)
         const chunkDocs: { r: any; chunk: string; toks: string[]; tokset: Set<string>; posFrac: number }[] = []
         const totalEligible = eligible.length
         for (let ei = 0; ei < totalEligible; ei++) {
@@ -308,6 +318,10 @@ export default Plugin.define({
               if (m.content.length === 0) { m.content.push({ type: "text", text: retrievalBlock }); break }
             }
           }
+        }
+        if (cfg.apply) {
+          // Hand OpenCode the cloned (modified) messages for this request only.
+          event.messages = messages
         }
         log({
           evt: cfg.apply ? "applied" : "planned",

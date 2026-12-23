@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.2.5 — 2026-12-23 (context-RAG short-token guard + clone safety)
+
+- `examples/opencode/context-rag.ts`: retrieval tokens now require
+  `minTokenLen` (4) and the query needs at least one token of
+  `minQueryTokenLen` (5), preventing filler ("nice", "lol") from matching —
+  notably a real bug where "lol" lowercased matched the code identifier `loL`
+  in a cached `tools/_memory.js` shell dump. Messages/parts are now shallow
+  cloned and handed back as `event.messages`, so outgoing modifications cannot
+  leak into stored session history.
+- Verified live: "nice, how's it looking now lol" → queryTokens 1,
+  retrievalExcerpts 0; compression still ~86% (1,960,279 → ~274,935 chars
+  estimated).
+
+# Changelog
+
 ## 1.2.4 — 2026-12-23 (context-RAG false-positive / duplicate guard)
 
 - `examples/opencode/context-rag.ts`: expanded stopword list (generic verbs and
