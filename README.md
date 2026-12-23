@@ -4,7 +4,7 @@ A local-first [Model Context Protocol](https://modelcontextprotocol.io) server t
 gives an LLM a compact toolbox for files, shell, web, git, scratchpads, and a
 native SQLite memory store.
 
-- **102 raw tools: 101 actions behind 7 grouped tools** (`memory`, `scratch`,
+- **105 raw tools: 104 actions behind 7 grouped tools** (`memory`, `scratch`,
   `files`, `system`, `web`, `data`, `desktop`) plus a direct **`codegraph`**
   tool, so clients do not pay for 100+ separate tool schemas every request.
   Grouping can be disabled with `MCP_GROUPED_TOOLS=0`.
@@ -14,8 +14,10 @@ native SQLite memory store.
   and GDScript; auto-syncs when files change; cache is private under
   `~/.local/share/mcp-memory/codegraph/`.
 - **Native memory engine** in Node: SQLite (`node:sqlite`) + FTS5 keyword search
-  + Ollama embeddings, link graph, revision history, import/export, backups, and
-  an MCP-managed hot profile.
+  + Ollama embeddings, link graph, revision history, import/export, backups, an
+  MCP-managed hot profile, confidence/hint envelopes on recall, and
+  cross-memory synthesis bundles (`memory_analyze_patterns`,
+  `memory_summarize_recent`, `memory_find_gaps`).
 - **Hot-reloadable tools**: drop/add/edit `.js` tool files in `tools/`; the
   server reloads them and emits `notifications/tools/list_changed`.
 - **Local-first storage**: data lives under `$XDG_DATA_HOME/mcp-memory`
@@ -97,7 +99,7 @@ Schema.
 
 | Group | Actions | Examples |
 |---|---|---|
-| `memory` | 38 | `memory_store`, `memory_recall`, `memory_update`, `memory_history`, `memory_doctor`, `memory_hot_get` |
+| `memory` | 41 | `memory_store`, `memory_recall`, `memory_update`, `memory_history`, `memory_doctor`, `memory_hot_get`, `memory_analyze_patterns`, `memory_summarize_recent`, `memory_find_gaps` |
 | `scratch` | 6 | `scratch_read`, `scratch_write`, `scratch_append`, `scratch_clear` |
 | `files` | 27 | `read_file`, `edit_file`, `multi_edit`, `grep_files`, `find_files`, `git`, `patch_apply`, `archive_extract` |
 | `system` | 14 | `run_command`, `system_info`, `disk_usage`, `port_check`, `service_status`, `journal_tail` |
@@ -164,11 +166,21 @@ Everything memory-related is local and user-owned:
 └── hf-cache/             # optional reranker model cache
 ```
 
+`memory_recall` returns `{results, signals, confidence, hint?}`; each result
+carries `match: "both" | "keyword" | "semantic"`. Read `confidence`/`hint` and
+verify medium/low hits with `memory_get` before citing them. Synthesis actions
+(no LLM call inside — return a bundle + instruction): `memory_analyze_patterns`,
+`memory_summarize_recent`, `memory_find_gaps`.
+
 The hot profile is updated with memory actions `memory_hot_get/set/append/
 history/restore` and also returned with live stats by `memory_brief`. The
 bundled OpenCode plugin reads `hot_profile.md` and appends it to system
-instructions before each model request. Do **not** store secrets in memories;
-see the memory tool descriptions for the full policy.
+instructions before each model request. A suggested capture rule: before the
+final answer, store one atomic memory only if the turn produced a durable user
+fact/preference/decision/correction/project milestone; skip chitchat,
+transient state, code-derivable facts, unconfirmed guesses, and your own output
+unless asked. Do **not** store secrets in memories; see the memory tool
+descriptions for the full policy.
 
 Backups can be created with `memory_backup` (SQLite copy, rotation) and
 `memory_export` (JSON snapshot, optionally archived/revisions). The example

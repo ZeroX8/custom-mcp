@@ -61,6 +61,10 @@ def main():
     code, out, _ = run("recall", "France capital")
     check("recall finds fact", code == 0 and out["results"] and out["results"][0]["id"] == id1, out)
     check("recall reports both signals", out.get("signals") == ["bm25", "vector"], out)
+    check("recall returns confidence envelope + match",
+          out.get("confidence") in ("high", "medium", "low")
+          and out["results"][0].get("match") in ("both", "keyword", "semantic"),
+          out)
 
     code, out, _ = run("store", "x" * 2500)
     check("long content warning", code == 0 and "warning" in out, out)
@@ -89,7 +93,8 @@ def main():
     run("delete", str(out["id"]))
     code, out, _ = run("recall", "xyzzyqwerty", env=dead)
     check("empty signals when all unavailable",
-          code == 0 and out == {"results": [], "signals": []}, out)
+          code == 0 and out["results"] == [] and out["signals"] == []
+          and out.get("confidence") == "low" and isinstance(out.get("hint"), str), out)
 
     # --- error handling: JSON + exit 1, no traceback ---
     for name, args in [
@@ -491,6 +496,25 @@ def main():
           and isinstance(out.get("stats"), dict) and isinstance(out.get("recent_activity"), list), out)
     code, out, _ = run("hot_restore", "99999", env=henv)
     check("hot_restore missing revision", code == 1 and "error" in out, out)
+
+    # --- synthesis bundles: analyze_patterns / find_gaps / summarize_recent ---
+    code, o1, _ = run("store", "solanum tomatoes need full sun and daily watering", "note", "garden", "", "--no-dedupe")
+    code, o2, _ = run("store", "solanum tomatoes grow best in raised beds with compost", "note", "garden", "", "--no-dedupe")
+    check("store synthesis fixtures", code == 0 and o1.get("id") and o2.get("id"), (o1, o2))
+    code, out, _ = run("analyze_patterns", "solanum tomatoes", "10")
+    check("analyze_patterns bundle", code == 0 and out.get("matched", 0) >= 2
+          and "pattern" in out.get("instruction", "").lower()
+          and any("solanum tomatoes" in m.get("content", "") for m in out.get("memories", [])), out)
+    code, out, _ = run("find_gaps", "solanum tomatoes", "10")
+    check("find_gaps bundle", code == 0 and out.get("matched", 0) >= 2
+          and "gap" in out.get("instruction", "").lower()
+          and any(t.get("tag") == "garden" and t.get("count", 0) >= 2 for t in out.get("top_tags", [])), out)
+    code, out, _ = run("summarize_recent", "7", "100")
+    check("summarize_recent bundle", code == 0 and out.get("count", 0) >= 2
+          and "digest" in out.get("instruction", "").lower()
+          and any(m.get("id") == o1["id"] for m in out.get("memories", [])), out)
+    run("delete", str(o1["id"]))
+    run("delete", str(o2["id"]))
 
     tmp.cleanup()
     print("\n" + ("ALL PASS" if not fails else f"FAILURES: {fails}"))

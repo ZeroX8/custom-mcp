@@ -401,7 +401,14 @@ async function recall(db, query, limit = 5, kind = null, rerank = false, tag = n
     }
     cand = new Set([...cand].filter((i) => keep.has(i)));
   }
-  if (!cand.size) return { results: [], signals };
+  if (!cand.size) {
+    return {
+      results: [], signals, confidence: "low",
+      hint: qvec === null
+        ? "No vector signal (Ollama unreachable, rows unembedded, or keyword-only policy) — try broader keywords, or run memory_backfill when Ollama is up."
+        : "No matches — try broader/fewer keywords, remove tag/kind/date filters, or browse memory_list / memory_tags.",
+    };
+  }
   let wBm25, wCos;
   if (qvec === null) { wBm25 = 1.0; wCos = 0.0; }
   else if (!Object.keys(ftsScores).length) { wBm25 = 0.0; wCos = 1.0; }
@@ -453,9 +460,38 @@ async function recall(db, query, limit = 5, kind = null, rerank = false, tag = n
   for (const i of ranked.slice(0, limit)) {
     const row = get(db, "SELECT id, content, kind, tags, created_at FROM memories WHERE id=?", i);
     const [snip, trunc] = snippet(row.content);
-    out.push({ id: row.id, content: snip, kind: row.kind, tags: row.tags, created_at: row.created_at, truncated: trunc, score: round(scoreMap[i], 4) });
+    const ftsHas = ftsScores[i] !== undefined;
+    const vecHas = vecScores[i] !== undefined;
+    out.push({
+      id: row.id, content: snip, kind: row.kind, tags: row.tags, created_at: row.created_at,
+      truncated: trunc, score: round(scoreMap[i], 4),
+      match: ftsHas && vecHas ? "both" : ftsHas ? "keyword" : "semantic",
+    });
   }
-  return { results: out, signals };
+  // Confidence envelope + actionable hint (model should read before citing).
+  let confidence = "low";
+  let hint;
+  if (!out.length) {
+    hint = qvec === null
+      ? "No vector signal (Ollama unreachable, rows unembedded, or keyword-only policy) — try broader keywords, or run memory_backfill when Ollama is up."
+      : "No matches — try broader/fewer keywords, remove tag/kind/date filters, or browse memory_list / memory_tags.";
+  } else {
+    const topId = out[0].id;
+    const topRaw = qvec !== null && vecScores[topId] !== undefined ? vecScores[topId] : null;
+    const topFts = ftsScores[topId] !== undefined;
+    if ((topFts && topRaw !== null && topRaw >= 0.55) || (topRaw !== null && topRaw >= 0.72)) confidence = "high";
+    else if (topFts || (topRaw !== null && topRaw >= 0.35)) confidence = "medium";
+    else confidence = "low";
+    if (confidence !== "high") {
+      if (qvec === null) hint = "No vector signal — keyword-only result; consider memory_backfill or verify with memory_get.";
+      else if (!topFts && topRaw !== null && topRaw < 0.35) hint = "Top hit is semantic-only and weak — add a distinctive keyword/tag/kind filter, or verify with memory_get before citing.";
+      else if (!topFts) hint = "Top hit has no keyword match — try adding a distinctive keyword or verify with memory_get.";
+      else hint = "Moderate confidence — verify the exact facts with memory_get before relying on them.";
+    }
+  }
+  const result = { results: out, signals, confidence };
+  if (hint) result.hint = hint;
+  return result;
 }
 
 function getMemory(db, memId) {
@@ -1243,6 +1279,75 @@ function sqlString(s) {
   return "'" + String(s).replaceAll("'", "''") + "'";
 }
 
+function clipContent(s, n = 1000) {
+  s = String(s ?? "");
+  return s.length > n ? s.slice(0, n) + "…[truncated; use memory_get for full]" : s;
+}
+
+function sqliteSince(days) {
+  const d = Math.max(0, Number(days) || 0);
+  if (!d) return null;
+  return new Date(Date.now() - d * 86_400_000).toISOString().slice(0, 19).replace("T", " ");
+}
+
+async function analyzePatterns(db, topic, limit = 20, days = 0) {
+  limit = Math.max(1, Math.min(Number(limit) || 20, 50));
+  days = Math.max(0, Math.trunc(Number(days) || 0));
+  const r = await recall(db, topic, limit, null, false, null, null, "and", sqliteSince(days), null, null);
+  const memories = r.results.map((x) => {
+    const row = get(db, "SELECT content, source, updated_at FROM memories WHERE id=?", x.id);
+    return {
+      id: x.id, kind: x.kind, tags: x.tags, created_at: x.created_at,
+      updated_at: row?.updated_at ?? null, source: row?.source ?? "",
+      score: x.score, match: x.match, content: clipContent(row?.content ?? x.content, 1000),
+    };
+  });
+  return {
+    topic, days: days || null, matched: memories.length,
+    confidence: r.confidence, signals: r.signals, hint: r.hint, memories,
+    instruction:
+      "Cross-memory pattern analysis: synthesize recurring themes, positions, preferences, and contradictions across these memories. Cite memory ids; flag uncertainty and gaps; do not invent facts outside this bundle.",
+  };
+}
+
+function summarizeRecent(db, days = 7, limit = 30) {
+  days = Math.max(1, Math.trunc(Number(days) || 7));
+  limit = Math.max(1, Math.min(Number(limit) || 30, 100));
+  const rows = all(
+    db,
+    "SELECT id, content, kind, tags, created_at, updated_at, source FROM memories " +
+      "WHERE archived_at IS NULL AND COALESCE(updated_at, created_at) >= datetime('now', ?) " +
+      "ORDER BY COALESCE(updated_at, created_at) DESC, id DESC LIMIT ?",
+    `-${days} days`, limit
+  );
+  return {
+    days, count: rows.length,
+    memories: rows.map((r) => ({ ...r, content: clipContent(r.content, 700) })),
+    instruction:
+      "Write a compact digest of these recent memories: themes, decisions/preferences, active projects, open questions and next steps. Cite ids; do not invent.",
+  };
+}
+
+async function findGaps(db, topic, limit = 30, days = 0) {
+  limit = Math.max(1, Math.min(Number(limit) || 30, 50));
+  days = Math.max(0, Math.trunc(Number(days) || 0));
+  const r = await analyzePatterns(db, topic, limit, days);
+  const tagCounts = {};
+  for (const m of r.memories) {
+    for (const t of tagSet(m.tags)) tagCounts[t] = (tagCounts[t] || 0) + 1;
+  }
+  const topTags = Object.entries(tagCounts)
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, 12)
+    .map(([tag, count]) => ({ tag, count }));
+  return {
+    topic: r.topic, days: r.days, matched: r.matched, confidence: r.confidence,
+    signals: r.signals, hint: r.hint, top_tags: topTags, memories: r.memories,
+    instruction:
+      "Gap analysis: given the topic and these memories, list what is missing — unstated facts, dates/owners, unverified assumptions, contradictions, and open decisions. End with 3–7 concrete follow-up questions for the user. Cite ids; do not invent facts beyond the bundle.",
+  };
+}
+
 // ---------- dispatch (CLI-compatible argument parsing) ----------
 
 class MissingArg extends Error {}
@@ -1399,6 +1504,23 @@ async function dispatch(cmd, argvIn) {
     const days = a.length > 0 && a[0] !== "" ? intArg(a, 0) : 7;
     const limit = a.length > 1 && a[1] !== "" ? intArg(a, 1) : 5;
     return withDb((d) => brief(d, days, limit));
+  }
+  if (cmd === "analyze_patterns") {
+    const topic = arg(a, 0);
+    const limit = a.length > 1 && a[1] !== "" ? intArg(a, 1) : 20;
+    const days = a.length > 2 && a[2] !== "" ? intArg(a, 2) : 0;
+    return withDb((d) => analyzePatterns(d, topic, limit, days));
+  }
+  if (cmd === "summarize_recent") {
+    const days = a.length > 0 && a[0] !== "" ? intArg(a, 0) : 7;
+    const limit = a.length > 1 && a[1] !== "" ? intArg(a, 1) : 30;
+    return withDb((d) => summarizeRecent(d, days, limit));
+  }
+  if (cmd === "find_gaps") {
+    const topic = arg(a, 0);
+    const limit = a.length > 1 && a[1] !== "" ? intArg(a, 1) : 30;
+    const days = a.length > 2 && a[2] !== "" ? intArg(a, 2) : 0;
+    return withDb((d) => findGaps(d, topic, limit, days));
   }
   if (cmd === "delete") return withDb((d) => deleteMemory(d, intArg(a, 0)));
   if (cmd === "list") {

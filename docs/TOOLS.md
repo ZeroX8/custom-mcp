@@ -1,12 +1,13 @@
 # Tool inventory
 
-The server loads 101 raw tool files and groups them into 7 exposed MCP tools by
-default. Call a group with `{ action: "<raw tool name>", args: { ... } }`.
+The server loads 105 raw tool files (104 grouped actions + direct codegraph) and
+groups them into 7 exposed MCP tools plus the direct codegraph tool by default.
+Call a group with `{ action: "<raw tool name>", args: { ... } }`.
 `action: "help"` returns the action list; `args: { tool: "<action>" }` returns
 that action's full description and JSON Schema. Set `MCP_GROUPED_TOOLS=0` to
 expose raw tools individually.
 
-## memory (38)
+## memory (41)
 `memory_store`, `memory_recall`, `memory_get`, `memory_show`, `memory_list`,
 `memory_update`, `memory_delete`, `memory_link`, `memory_link_many`,
 `memory_unlink`, `memory_archive`, `memory_unarchive`, `memory_backfill`,
@@ -16,7 +17,8 @@ expose raw tools individually.
 `memory_activity`, `memory_doctor`, `memory_merge`, `memory_orphans`,
 `memory_graph`, `memory_tag_normalize`, `memory_reindex`, `memory_hot_get`,
 `memory_hot_set`, `memory_hot_append`, `memory_hot_history`,
-`memory_hot_restore`, `memory_brief`.
+`memory_hot_restore`, `memory_brief`, `memory_analyze_patterns`,
+`memory_summarize_recent`, `memory_find_gaps`.
 
 Memory storage defaults to `~/.local/share/mcp-memory/` (`memory.db`,
 `backups/`, `hot_profile.md`, optional `venv/` + `hf-cache/`). See README for

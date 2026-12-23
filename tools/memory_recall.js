@@ -6,7 +6,7 @@ const KINDS = ["note", "preference", "decision", "project", "fact", "summary"];
 export default {
   name: "memory_recall",
   description:
-    "Search persistent memories (hybrid BM25+cosine ranked; archived excluded). Returns {results: [...], signals: [...]}. Content is snippeted to 300 chars with a truncated flag - use memory_get for full text. signals lists what contributed to ranking: if 'vector' is missing, search was keyword-only (Ollama down or rows unembedded - consider memory_backfill); if 'rerank' is missing when requested, the reranker failed. Optional tag restricts results to memories carrying that exact tag (case-insensitive, comma-separated tags). The workhorse for recalling anything stored via memory_store.",
+    "Search persistent memories (hybrid BM25+cosine ranked; archived excluded). Returns {results: [...], signals: [...], confidence: \"high\"|\"medium\"|\"low\", hint?}. Read hint before citing a non-high result. Each result also has match: \"both\"|\"keyword\"|\"semantic\". Content is snippeted to 300 chars with a truncated flag - use memory_get for full text. signals lists what contributed to ranking: if 'vector' is missing, search was keyword-only (Ollama down or rows unembedded - consider memory_backfill); if 'rerank' is missing when requested, the reranker failed. Optional tag restricts results to memories carrying that exact tag (case-insensitive, comma-separated tags). The workhorse for recalling anything stored via memory_store.",
   inputSchema: z.object({
     query: z.string().min(1).max(500).describe("Keywords to search for"),
     limit: z
