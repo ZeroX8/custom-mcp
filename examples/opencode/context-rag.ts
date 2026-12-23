@@ -303,20 +303,16 @@ export default Plugin.define({
             r.part.result = { type: "text", value: stub }
           }
         }
-        // Append top retrieved excerpts to the latest user message (outgoing only).
+        // Retrieved excerpts are injected into the outgoing SYSTEM prompt, not
+        // the user message, so the user's own text stays unmodified in both
+        // the request and the UI/transcript view.
         let retrievalBlock = ""
         if (picked.length) {
-          retrievalBlock = `\n\n[context-rag: retrieved ${picked.length} excerpt(s) from earlier tool results]\n` +
+          retrievalBlock = `[context-rag: retrieved ${picked.length} excerpt(s) from earlier tool results]\n` +
             picked.map((p, i) => `--- excerpt ${i + 1} (score ${p.score.toFixed(2)}; ${p.r.part.name || "tool"}) ---\n${p.chunk.slice(0, 900)}`).join("\n") +
             `\n[end context-rag excerpts]`
-          if (cfg.apply) {
-            for (let i = messages.length - 1; i >= 0; i--) {
-              const m = messages[i]
-              if (m.role !== "user" || !Array.isArray(m.content)) continue
-              const textPart = m.content.find((p: any) => p?.type === "text")
-              if (textPart) { textPart.text = String(textPart.text ?? "") + retrievalBlock; break }
-              if (m.content.length === 0) { m.content.push({ type: "text", text: retrievalBlock }); break }
-            }
+          if (cfg.apply && Array.isArray(event.system)) {
+            event.system.push({ type: "text", text: retrievalBlock })
           }
         }
         if (cfg.apply) {

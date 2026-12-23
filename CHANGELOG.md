@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.6 — 2026-12-23 (context-RAG excerpts moved to system prompt)
+
+- `examples/opencode/context-rag.ts`: retrieved excerpts are now injected into
+  `event.system` (outgoing system prompt) instead of being appended to the
+  latest user message, so the user's text stays exactly as typed in the request
+  and UI. Verified live: next user message had no excerpt block; log showed 3
+  excerpts/2,909 chars injected via system.
+
 ## 1.2.5 — 2026-12-23 (context-RAG short-token guard + clone safety)
 
 - `examples/opencode/context-rag.ts`: retrieval tokens now require
@@ -13,7 +21,6 @@
   retrievalExcerpts 0; compression still ~86% (1,960,279 → ~274,935 chars
   estimated).
 
-# Changelog
 
 ## 1.2.4 — 2026-12-23 (context-RAG false-positive / duplicate guard)
 
@@ -27,7 +34,6 @@
 - Live check: generic query → `retrievalExcerpts: 0` with compression still
   applied; meaningful multi-token queries retrieve normally.
 
-# Changelog
 
 ## 1.2.3 — 2026-12-23 (context-RAG retrieval quality)
 
@@ -38,7 +44,6 @@
   no retrieval block at all; config hot-reloads per request (live log shows
   `minScore: 0.35`, `retrievalExcerpts: 0` for a short query, no errors).
 
-# Changelog
 
 ## 1.2.2 — 2026-12-23 (context-RAG tuning)
 
@@ -48,7 +53,6 @@
   instead of injecting irrelevant excerpts. Logs include `minScore` and
   `topCandidateScore`; config updated with both keys.
 
-# Changelog
 
 ## 1.2.1 — 2026-12-23 (experimental client plugin)
 
@@ -64,7 +68,6 @@
   (~86% reduction); a second session dropped ~79%. All requests succeeded; no
   plugin errors; `afterEstimatedChars` 252,955 from 1,855,692.
 
-# Changelog
 
 ## 1.2.0 — 2026-12-23
 
