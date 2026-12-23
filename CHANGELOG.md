@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.2 — 2026-12-23 (context-RAG tuning)
+
+- `examples/opencode/context-rag.ts`: retrieval excerpts now recency-weighted
+  (`recencyBoost` 0.5, newer eligible tool results score higher) and gated by
+  `minScore` (default 0.45) so low-confidence lexical matches are omitted
+  instead of injecting irrelevant excerpts. Logs include `minScore` and
+  `topCandidateScore`; config updated with both keys.
+
+# Changelog
+
 ## 1.2.1 — 2026-12-23 (experimental client plugin)
 
 - Added `examples/opencode/context-rag.ts` + `context-rag.json`: experimental

@@ -27,6 +27,8 @@ const DEFAULTS = {
   debugShape: true,
   stripOldReasoning: true,
   keepRecentReasoning: 6,
+  minScore: 0.45,
+  recencyBoost: 0.5,
 }
 
 function loadConfig(): typeof DEFAULTS {
@@ -183,18 +185,25 @@ export default Plugin.define({
           return
         }
 
-        // Lexical chunk retrieval for the latest user query.
+        // Lexical chunk retrieval for the latest user query, weighted toward
+        // newer eligible tool results (eligible is ordered oldest -> newest).
         const qTokens = tokenize(query)
         const qSet = new Set(qTokens)
+        const qLower = query.trim().toLowerCase().slice(0, 30)
         const scored: { r: any; chunk: string; score: number }[] = []
-        for (const r of eligible) {
+        const totalEligible = eligible.length
+        for (let ei = 0; ei < totalEligible; ei++) {
+          const r = eligible[ei]
+          const posFrac = totalEligible <= 1 ? 1 : ei / (totalEligible - 1)
+          const recency = 1 + cfg.recencyBoost * posFrac
           for (const chunk of chunksOf(r.text)) {
             const toks = tokenize(chunk)
             let overlap = 0
             for (const t of toks) if (qSet.has(t)) overlap++
             if (!overlap) continue
-            const score = overlap / Math.sqrt(Math.max(30, toks.length)) + (chunk.toLowerCase().includes(query.toLowerCase().slice(0, 30)) ? 1 : 0)
-            scored.push({ r, chunk, score })
+            const boost = qLower && chunk.toLowerCase().includes(qLower) ? 1 : 0
+            const raw = overlap / Math.sqrt(Math.max(30, toks.length)) + boost
+            scored.push({ r, chunk, score: raw * recency })
           }
         }
         scored.sort((a, b) => b.score - a.score)
@@ -202,6 +211,7 @@ export default Plugin.define({
         let budget = cfg.retrievalChars
         const usedResults = new Set<string>()
         for (const s of scored) {
+          if (s.score < cfg.minScore) break
           if (picked.length >= cfg.maxChunks || budget <= 100) break
           const key = `${s.r.mi}:${s.r.pi}:${s.chunk.slice(0, 40)}`
           if (usedResults.has(key)) continue
@@ -276,6 +286,8 @@ export default Plugin.define({
           retrievalExcerpts: picked.length,
           retrievalChars: retrievalBlock.length,
           queryTokens: qTokens.length,
+          minScore: cfg.minScore,
+          topCandidateScore: scored.length ? +scored[0].score.toFixed(2) : null,
           picks: picked.map((p) => ({ tool: p.r.part.name, score: +p.score.toFixed(2), chars: p.chunk.length })),
           ...summary,
         })

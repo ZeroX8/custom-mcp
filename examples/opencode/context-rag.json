@@ -9,5 +9,7 @@
   "maxChunks": 4,
   "debugShape": false,
   "stripOldReasoning": true,
-  "keepRecentReasoning": 6
+  "keepRecentReasoning": 6,
+  "minScore": 0.45,
+  "recencyBoost": 0.5
 }
