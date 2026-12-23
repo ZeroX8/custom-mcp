@@ -132,6 +132,15 @@ Notes:
   `$MCP_MEMORY_DIR/codegraph/<hash>.json` (0600).
 - Non-indexed text still works via `explore`'s lexical fallback.
 
+- Optional client plugins in `examples/opencode/`:
+  - `hot-memory.ts` — injects the MCP-managed hot profile into every model
+    request via `session.hook("context")`.
+  - `context-rag.ts` (+ `context-rag.json`) — **experimental** outgoing-only
+    context compression (older large tool results replaced with stubs plus
+    lexical retrieval excerpts in the latest user message; older assistant
+    reasoning parts stripped). Reads its JSON config on every call; `apply:false`
+    is dry-run logging to `$MCP_MEMORY_DIR/context-rag/proto.log`.
+
 See [`docs/TOOLS.md`](docs/TOOLS.md) for the full action inventory.
 Set `MCP_GROUPED_TOOLS=0` (or `false`/`off`/`flat`) to expose all raw tools
 individually instead.

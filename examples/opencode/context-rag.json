@@ -1,0 +1,13 @@
+{
+  "enabled": true,
+  "apply": true,
+  "thresholdChars": 30000,
+  "minResultChars": 1000,
+  "keepRecentToolResults": 6,
+  "maxChunksPerResult": 40,
+  "retrievalChars": 3000,
+  "maxChunks": 4,
+  "debugShape": false,
+  "stripOldReasoning": true,
+  "keepRecentReasoning": 6
+}

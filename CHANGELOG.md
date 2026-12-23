@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.2.1 — 2026-12-23 (experimental client plugin)
+
+- Added `examples/opencode/context-rag.ts` + `context-rag.json`: experimental
+  OpenCode outgoing-context RAG plugin. Replaces older large tool results in the
+  outgoing request with short stubs + top lexical excerpts appended to the
+  latest user message, and optionally strips old assistant reasoning parts.
+  Config hot-reloads per request (`enabled`, `apply` for dry-run logging,
+  thresholds, keep-tail counts, retrieval budget). Persisted transcript is
+  untouched.
+- Prototype run in OpenCode: on a 1.8M-char session request, tool-result
+  compression + reasoning stripping cut outgoing message content to ~253K chars
+  (~86% reduction); a second session dropped ~79%. All requests succeeded; no
+  plugin errors; `afterEstimatedChars` 252,955 from 1,855,692.
+
+# Changelog
+
 ## 1.2.0 — 2026-12-23
 
 - `memory_recall` response now includes `confidence` (`high`/`medium`/`low`),
