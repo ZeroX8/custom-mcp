@@ -4,9 +4,15 @@ A local-first [Model Context Protocol](https://modelcontextprotocol.io) server t
 gives an LLM a compact toolbox for files, shell, web, git, scratchpads, and a
 native SQLite memory store.
 
-- **101 actions behind 7 grouped tools** (`memory`, `scratch`, `files`,
-  `system`, `web`, `data`, `desktop`) so clients do not pay for 100 separate tool
-  schemas every request. Grouping can be disabled with `MCP_GROUPED_TOOLS=0`.
+- **102 raw tools: 101 actions behind 7 grouped tools** (`memory`, `scratch`,
+  `files`, `system`, `web`, `data`, `desktop`) plus a direct **`codegraph`**
+  tool, so clients do not pay for 100+ separate tool schemas every request.
+  Grouping can be disabled with `MCP_GROUPED_TOOLS=0`.
+- **`codegraph`** — local code knowledge graph for exploration before grepping:
+  `explore`/`search`/`node`/`callers`/`callees`/`impact`/`files`/`status`/
+  `index`/`sync`. Heuristic parsers for JS/TS, Python, Rust, Go, Java, C#, C/C++,
+  and GDScript; auto-syncs when files change; cache is private under
+  `~/.local/share/mcp-memory/codegraph/`.
 - **Native memory engine** in Node: SQLite (`node:sqlite`) + FTS5 keyword search
   + Ollama embeddings, link graph, revision history, import/export, backups, and
   an MCP-managed hot profile.
@@ -98,6 +104,31 @@ Schema.
 | `web` | 5 | `fetch_url`, `http_request`, `web_search`, `rss_fetch`, `url_metadata` |
 | `data` | 7 | `json_tool`, `base64_codec`, `regex_test`, `text_stats`, `csv_preview`, `date_convert` |
 | `desktop` | 4 | `notify`, `clipboard_read`, `clipboard_write`, `open_path` |
+| `codegraph` (direct tool) | 10 | `explore`, `search`, `node`, `callers`, `callees`, `impact`, `files`, `status`, `index`, `sync` |
+
+### `codegraph` — prioritize for code navigation
+
+Call `codegraph` **before** `grep_files`/`find_files`/`read_file` for
+understanding code, locating definitions, tracing calls/flows, or blast-radius
+questions. Always pass `path` = the project root (e.g. your workspace):
+
+```json
+{ "action": "explore", "path": "/path/to/project", "query": "how does X work / who calls toValidURL" }
+```
+
+Suggested client rule (also used in this setup):
+
+> For understanding code, finding definitions/call flows or blast radius, call
+> `codegraph` first (`action:"explore"`, `path` = current project root); fall
+> back to grep/read only for raw text, non-indexed languages, or no matches.
+
+Notes:
+- Heuristic extraction (no tree-sitter dependency): symbols, imports, resolved
+  calls, references, source line ranges. It is intentionally lightweight.
+- Index rebuilds automatically when supported files change; force with
+  `action:"index"`. Cache files live under
+  `$MCP_MEMORY_DIR/codegraph/<hash>.json` (0600).
+- Non-indexed text still works via `explore`'s lexical fallback.
 
 See [`docs/TOOLS.md`](docs/TOOLS.md) for the full action inventory.
 Set `MCP_GROUPED_TOOLS=0` (or `false`/`off`/`flat`) to expose all raw tools
@@ -157,9 +188,11 @@ npm run dev         # build + start
   server.
 - `src/index.ts` contains the MCP server, dynamic tool registry, grouping
   dispatcher, and hot-reload watcher. Rebuild and restart after changing it.
-- Tests: `python3 tests/test_mem.py` (needs a reachable Ollama for embedding
-  checks; rerank checks are skipped if the optional venv is absent). The test
-  uses a throwaway `MEM_DB` and temp directories.
+- Tests: `npm test` runs `python3 tests/test_mem.py` (needs a reachable Ollama
+  for embedding checks; rerank checks are skipped if the optional venv is
+  absent) followed by `node tests/test_codegraph.mjs` (throwaway sample
+  project, no external services). `tests/test_mem.py` uses a throwaway `MEM_DB`
+  and temp directories.
 - Tool files are plain ESM JavaScript with zod schemas; server-side schemas are
   enforced before handlers run.
 

@@ -54,11 +54,23 @@ blame).
 ## desktop (4)
 `notify`, `clipboard_read`, `clipboard_write`, `open_path`.
 
+## codegraph (direct tool, 10 actions)
+
+`explore` (default; matching symbols with line-numbered source,
+callers/callees, usages, call paths, blast radius), `search`, `node`,
+`callers`, `callees`, `impact`, `files`, `status`, `index`, `sync`.
+
+Heuristic project code graph for JS/TS, Python, Rust, Go, Java, C#, C/C++ and
+GDScript. Auto-syncs on file changes; cache in `$MCP_MEMORY_DIR/codegraph/`.
+Intended to be called FIRST for code navigation before grep/read.
+
 ## Notes
+
 - Files starting with `_` in `tools/` are internal helpers (not exposed as
   tools).
 - New/edited tool `.js` files hot-reload and emit
   `notifications/tools/list_changed`; changes to `tools/_lib.js`,
-  `tools/_memory.js`, or `src/index.ts` require restarting the server.
+  `tools/_memory.js`, `tools/_codegraph.js`, or `src/index.ts` require
+  restarting the server.
 - Relative paths resolve against `MCP_BASE_DIR` (default `$HOME`); absolute
   paths are allowed.
