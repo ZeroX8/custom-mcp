@@ -80,8 +80,8 @@ the MCP-managed hot profile into each model request.
 ## Tool groups
 
 Every tool call is `group(action: "<raw tool name>", args: { ... })`. Group
-descriptions list action names and parameter signatures (`*` required, `?`
-optional). Call `action: "help"` with `args: {}` to list actions, or
+descriptions list only action names to stay compact. Call `action: "help"` with
+`args: {}` to list actions with parameter signatures/summaries, or
 `args: { tool: "<action>" }` for that action's full description and JSON
 Schema.
 

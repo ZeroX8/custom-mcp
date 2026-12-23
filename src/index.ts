@@ -245,14 +245,31 @@ function paramList(schema: ToolInputSchema): string {
   }
 }
 
+function shortDescription(desc: string): string {
+  const flat = desc.replace(/\s+/g, " ").trim();
+  const dot = flat.search(/\.(\s|$)/);
+  const first = dot >= 0 ? flat.slice(0, dot) : flat;
+  return first.length > 160 ? first.slice(0, 157) + "…" : first;
+}
+
+function helpActionList(groupName: string, members: ToolDef[]): string {
+  return (
+    `Actions in "${groupName}":\n` +
+    members
+      .map((m) => `- ${m.name}(${paramList(m.inputSchema)}): ${shortDescription(m.description)}`)
+      .join("\n") +
+    `\n\nRun ${groupName}({action:"help", args:{tool:"<action>"}}) for full details and JSON Schema.`
+  );
+}
+
 function makeGroupTool(group: GroupSpec, members: ToolDef[]): ToolDef {
   const sorted = [...members].sort((a, b) => a.name.localeCompare(b.name));
   const actionNames = sorted.map((m) => m.name);
   const docLines = [
     `Grouped tool "${group.name}" — ${group.intro}`,
-    `Call with action:"<action>" and args:{...}. Key: name(params); * required, ? optional. Only names/signatures are listed here — call action "help" with args:{} to list actions or args:{tool:"<action>"} for that action's full description + JSON Schema.`,
+    `Call with action:"<action>" and args:{...}. Only action names are listed here — call action "help" with args:{} for action signatures/summaries, or args:{tool:"<action>"} for that action's full description + JSON Schema.`,
     `Actions (${sorted.length}):`,
-    ...sorted.map((m) => `- ${m.name}(${paramList(m.inputSchema)})`),
+    ...sorted.map((m) => `- ${m.name}`),
   ];
   return {
     name: group.name,
@@ -277,10 +294,7 @@ function makeGroupTool(group: GroupSpec, members: ToolDef[]): ToolDef {
             content: [
               {
                 type: "text" as const,
-                text:
-                  `Actions in "${group.name}":\n` +
-                  docLines.slice(3).join("\n") +
-                  `\n\nRun ${group.name}({action:"help", args:{tool:"<action>"}}) for full details and JSON Schema.`,
+                text: helpActionList(group.name, sorted),
               },
             ],
           };
