@@ -4,7 +4,7 @@
   "thresholdChars": 30000,
   "minResultChars": 1000,
   "keepRecentToolResults": 6,
-  "maxChunksPerResult": 40,
+  "maxChunksPerResult": 2,
   "retrievalChars": 2500,
   "maxChunks": 3,
   "debugShape": false,

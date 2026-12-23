@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.2.4 — 2026-12-23 (context-RAG false-positive / duplicate guard)
+
+- `examples/opencode/context-rag.ts`: expanded stopword list (generic verbs and
+  filler like look/see/show/check/try); retrieval is skipped when the query has
+  fewer than 2 meaningful tokens or a single token shorter than 6 chars.
+  Added near-duplicate chunk skipping (token Jaccard ≥ 0.55 against picked
+  chunks) and `maxChunksPerResult` enforcement (default 2). Prevents
+  single-generic-word queries (e.g. "how does it look now" matching "look-back"
+  in old schema dumps) from injecting irrelevant/duplicated excerpts.
+- Live check: generic query → `retrievalExcerpts: 0` with compression still
+  applied; meaningful multi-token queries retrieve normally.
+
+# Changelog
+
 ## 1.2.3 — 2026-12-23 (context-RAG retrieval quality)
 
 - `examples/opencode/context-rag.ts`: chunk scoring now uses IDF weighting over

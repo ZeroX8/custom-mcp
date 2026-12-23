@@ -21,7 +21,7 @@ const DEFAULTS = {
   thresholdChars: 30000,
   minResultChars: 1500,
   keepRecentToolResults: 6,
-  maxChunksPerResult: 40,
+  maxChunksPerResult: 2,
   retrievalChars: 2500,
   maxChunks: 4,
   debugShape: true,
@@ -32,7 +32,7 @@ const DEFAULTS = {
 }
 
 const STOP_WORDS = new Set([
-  "a","an","the","and","or","but","if","then","else","for","of","to","in","on","at","by","with","from","as","is","are","was","were","be","been","being","it","this","that","these","those","i","you","he","she","we","they","me","him","her","us","them","my","your","our","their","do","does","did","done","so","now","just","very","too","also","always","never","can","could","should","would","will","shall","may","might","must","have","has","had","not","no","yes","sure","ok","okay","please","about","into","over","under","again","once","here","there","when","where","why","how","what","which","who","sent","send","make","made","use","used","using","get","got","got","up","down","out","off"
+  "a","an","the","and","or","but","if","then","else","for","of","to","in","on","at","by","with","from","as","is","are","was","were","be","been","being","it","this","that","these","those","i","you","he","she","we","they","me","him","her","us","them","my","your","our","their","do","does","did","done","so","now","just","very","too","also","always","never","can","could","should","would","will","shall","may","might","must","have","has","had","not","no","yes","sure","ok","okay","please","about","into","over","under","again","once","here","there","when","where","why","how","what","which","who","sent","send","make","made","use","used","using","get","got","up","down","out","off","look","looks","looked","looking","see","show","tell","explain","describe","list","help","need","want","know","think","going","like","work","works","working","thing","things","stuff","way","ways","kind","sort","bit","lot","really","actually","basically","maybe","perhaps","probably","currently","recently","still","already","around","through","check","checking","checked","try","trying","tried"
 ])
 
 function loadConfig(): typeof DEFAULTS {
@@ -195,6 +195,9 @@ export default Plugin.define({
         const qTokens = tokenize(query)
         const qSet = new Set(qTokens)
         const qLower = query.trim().toLowerCase()
+        // A lone short/generic token (or only stopwords) is not a meaningful
+        // retrieval query; skip instead of guessing from one word.
+        const queryMeaningful = qTokens.length >= 2 || (qTokens.length === 1 && qTokens[0].length >= 6)
         const chunkDocs: { r: any; chunk: string; toks: string[]; tokset: Set<string>; posFrac: number }[] = []
         const totalEligible = eligible.length
         for (let ei = 0; ei < totalEligible; ei++) {
@@ -208,8 +211,8 @@ export default Plugin.define({
         const df = new Map<string, number>()
         for (const doc of chunkDocs) for (const t of doc.tokset) df.set(t, (df.get(t) || 0) + 1)
         const totalDocs = Math.max(1, chunkDocs.length)
-        const scored: { r: any; chunk: string; score: number }[] = []
-        if (qTokens.length) {
+        const scored: { r: any; chunk: string; toks: Set<string>; score: number }[] = []
+        if (queryMeaningful) {
           for (const doc of chunkDocs) {
             const matched = qTokens.filter((t) => doc.tokset.has(t))
             if (!matched.length) continue
@@ -218,19 +221,34 @@ export default Plugin.define({
             const raw = idfSum / Math.sqrt(Math.max(30, doc.toks.length))
             const phraseBoost = qLower.length >= 8 && doc.chunk.toLowerCase().includes(qLower) ? 0.5 : 0
             const recency = 1 + cfg.recencyBoost * doc.posFrac
-            scored.push({ r: doc.r, chunk: doc.chunk, score: (raw + phraseBoost) * recency })
+            scored.push({ r: doc.r, chunk: doc.chunk, toks: doc.tokset, score: (raw + phraseBoost) * recency })
           }
         }
         scored.sort((a, b) => b.score - a.score)
         const picked: { r: any; chunk: string; score: number }[] = []
         let budget = cfg.retrievalChars
         const usedResults = new Set<string>()
+        const perResultCount = new Map<string, number>()
+        const maxPerResult = cfg.maxChunksPerResult ?? 2
         for (const s of scored) {
           if (s.score < cfg.minScore) break
           if (picked.length >= cfg.maxChunks || budget <= 100) break
+          const rk = `${s.r.mi}:${s.r.pi}`
+          if ((perResultCount.get(rk) || 0) >= maxPerResult) continue
+          // Near-duplicate filter: skip chunks whose token overlap (Jaccard)
+          // with an already-picked excerpt is too high.
+          let dup = false
+          for (const p of picked) {
+            let inter = 0
+            for (const t of s.toks) if (tokenize(p.chunk).includes(t)) inter++
+            const union = s.toks.size + new Set(tokenize(p.chunk)).size - inter
+            if (union > 0 && inter / union >= 0.55) { dup = true; break }
+          }
+          if (dup) continue
           const key = `${s.r.mi}:${s.r.pi}:${s.chunk.slice(0, 40)}`
           if (usedResults.has(key)) continue
           usedResults.add(key)
+          perResultCount.set(rk, (perResultCount.get(rk) || 0) + 1)
           picked.push(s)
           budget -= Math.min(s.chunk.length, 900)
         }

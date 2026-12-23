@@ -139,8 +139,10 @@ Notes:
     context compression (older large tool results replaced with stubs plus
     lexical retrieval excerpts in the latest user message; chunk scoring uses
     IDF weighting + stopword filtering + recency boost, gated by `minScore`
-    default 0.35; older assistant reasoning parts stripped). Reads its JSON
-    config on every call; `apply:false` is dry-run logging to
+    default 0.35; near-duplicate chunks and extra chunks from the same tool
+    result are skipped; query needs ≥2 meaningful tokens or one ≥6-char token;
+    older assistant reasoning parts stripped). Reads its JSON config on every
+    call; `apply:false` is dry-run logging to
     `$MCP_MEMORY_DIR/context-rag/proto.log`.
 
 See [`docs/TOOLS.md`](docs/TOOLS.md) for the full action inventory.
