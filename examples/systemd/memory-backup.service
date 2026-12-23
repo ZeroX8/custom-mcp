@@ -1,0 +1,8 @@
+# User service: daily/on-demand SQLite backup of the memory store.
+# Adjust /opt/custom-mcp to your checkout path.
+[Unit]
+Description=Memory database backup
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/node /opt/custom-mcp/tools/_mem_cli.js backup

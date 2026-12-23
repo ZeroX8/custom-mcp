@@ -1,0 +1,12 @@
+node_modules/
+dist/
+tmp/
+__pycache__/
+*.pyc
+*.db
+*.db-wal
+*.db-shm
+*.db.part-*
+.env
+.env.*
+backups/

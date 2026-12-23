@@ -1,0 +1,57 @@
+{
+  "name": "custom-mcp",
+  "version": "1.0.0",
+  "description": "Grouped local MCP toolbox: files, shell, web, git, scratchpads, and native SQLite memory",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ZeroX8/custom-mcp.git"
+  },
+  "homepage": "https://github.com/ZeroX8/custom-mcp#readme",
+  "bugs": {
+    "url": "https://github.com/ZeroX8/custom-mcp/issues"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "main": "dist/index.js",
+  "bin": {
+    "custom-mcp": "dist/index.js"
+  },
+  "files": [
+    "dist",
+    "tools",
+    "scripts",
+    "examples",
+    "docs",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "dev": "tsc && node dist/index.js",
+    "test": "python3 tests/test_mem.py",
+    "prepublishOnly": "npm run build"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "opencode",
+    "memory",
+    "tools",
+    "sqlite",
+    "ollama"
+  ],
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.0.0",
+    "zod": "^3.23.8",
+    "zod-to-json-schema": "^3.25.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.5.0"
+  }
+}

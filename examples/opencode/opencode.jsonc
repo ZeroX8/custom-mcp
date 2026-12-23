@@ -1,0 +1,13 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  // Example: connect to the HTTP gateway from examples/systemd/custom-mcp.service.
+  // Adapt field names to your OpenCode version (V2 uses mcp.servers).
+  "mcp": {
+    "servers": {
+      "custom-mcp": {
+        "type": "remote",
+        "url": "http://127.0.0.1:8123/mcp"
+      }
+    }
+  }
+}

@@ -1,0 +1,13 @@
+# User service: stateful Streamable HTTP MCP gateway, localhost only.
+# Adjust /opt/custom-mcp to your checkout path.
+[Unit]
+Description=Custom MCP toolbox (HTTP gateway)
+After=network.target
+
+[Service]
+ExecStart=/usr/bin/npx -y supergateway --stdio "node /opt/custom-mcp/dist/index.js" --port 8123 --host 127.0.0.1 --outputTransport streamableHttp --stateful
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=default.target
