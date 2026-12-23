@@ -234,18 +234,6 @@ const GROUPS: GroupSpec[] = [
   },
 ];
 
-function shortDescription(desc: string): string {
-  // Keep group docs compact; full descriptions/schemas are available through
-  // the group action "help".
-  const flat = desc.replace(/\s+/g, " ").trim();
-  const dot = flat.search(/\.(\s|$)/);
-  let first = dot >= 0 ? flat.slice(0, dot) : flat;
-  if (first.length > 72) {
-    first = first.slice(0, 69).replace(/\s+\S*$/, "") + "…";
-  }
-  return first;
-}
-
 function paramList(schema: ToolInputSchema): string {
   try {
     const json = zodToJsonSchema(toZod(schema)) as any;
@@ -262,9 +250,9 @@ function makeGroupTool(group: GroupSpec, members: ToolDef[]): ToolDef {
   const actionNames = sorted.map((m) => m.name);
   const docLines = [
     `Grouped tool "${group.name}" — ${group.intro}`,
-    `Call with action:"<action>" and args:{...}. Key: name(params); * required, ? optional. action "help" + args:{tool:"<action>"} returns the full description + JSON Schema.`,
+    `Call with action:"<action>" and args:{...}. Key: name(params); * required, ? optional. Only names/signatures are listed here — call action "help" with args:{} to list actions or args:{tool:"<action>"} for that action's full description + JSON Schema.`,
     `Actions (${sorted.length}):`,
-    ...sorted.map((m) => `- ${m.name}(${paramList(m.inputSchema)}): ${shortDescription(m.description)}`),
+    ...sorted.map((m) => `- ${m.name}(${paramList(m.inputSchema)})`),
   ];
   return {
     name: group.name,
